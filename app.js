@@ -287,6 +287,7 @@ function setStatus(msg) { statusEl.textContent = msg; }
 
 editor.addEventListener("input", render);
 editor.addEventListener("scroll", () => { glow.scrollTop = editor.scrollTop; });
+window.addEventListener("resize", render); // re-wrap, keep the layers in step
 editor.addEventListener("focus", () => {
   stage.classList.add("editing");
   setStatus(editor.value.trim() ? "editing — raw text is behind this render · Esc to view"

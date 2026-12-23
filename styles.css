@@ -29,7 +29,7 @@ html, body {
   line-height: 1.6;
 }
 
-body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 
 /* ---- chrome ---- */
 .topbar {
@@ -53,15 +53,6 @@ button {
 button:hover { border-color: var(--link); color: var(--link); }
 button:active { transform: translateY(1px); }
 button.copied { border-color: var(--accent); color: var(--accent); }
-
-.hint {
-  flex: 0 0 auto;
-  padding: 0.45rem 1rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted); font-size: 0.8rem;
-  background: #0d1117; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.hint code { color: var(--code); }
 
 /* ---- the one pane ---- */
 .stage {
