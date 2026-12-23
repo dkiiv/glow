@@ -168,31 +168,19 @@ function isTableStart(lines, i) {
          TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes("-");
 }
 
-// Table: ASCII columns, one .rl per source line. The first two
-// columns are aligned to a CAPPED width (24 chars): padding every
-// row to the longest cell would stretch short rows by ~50 chars
-// and drag the caret off. Prose columns stay unpadded, markup is
-// stripped (absorbed by the padding). Header bold/green, separator
-// dimmed, rows tinted.
+// Table: verbatim source lines. Reformatting a row (padding it to
+// align columns, stripping markup) changes its length and word
+// positions, so it wraps into a different number of visual lines
+// than the editor does — the caret then lands on the wrong row.
+// Only character-for-character lines keep the two layers in step.
+// Style only: green bold header, dimmed separator, tinted rows.
 function renderTable(lines, start) {
-  const header = splitRow(lines[start]);
+  let html = rl("th", escapeHtml(lines[start])) + rl("sep", escapeHtml(lines[start + 1]));
   let i = start + 2;
-  const rows = [];
   while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-    rows.push(splitRow(lines[i]));
+    html += rl("trow", escapeHtml(lines[i]));
     i++;
   }
-  const width = header.slice(0, 2).map((_, ci) =>
-    Math.min(24, Math.max(plainText(header[ci]).length,
-                          ...rows.map(r => plainText(r[ci] || "").length))));
-  const fmt = cells => "| " +
-    cells.slice(0, 2).map((c, ci) => plainText(c || "").padEnd(width[ci], " ")).join(" | ") +
-    cells.slice(2).reduce((acc, c) => acc + " | " + plainText(c || ""), "") + " |";
-  let html = rl("th", escapeHtml(fmt(header)));
-  html += rl("sep", escapeHtml("| " +
-    width.map(w => "-".repeat(w)).join(" | ") +
-    " | " + header.slice(2).map(() => "---").join(" | ") + " |"));
-  for (const r of rows) html += rl("trow", escapeHtml(fmt(r)));
   return { html, next: i };
 }
 

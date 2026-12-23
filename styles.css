@@ -117,7 +117,7 @@ button.copied { border-color: var(--accent); color: var(--accent); }
 #glow .rl.h5, #glow .rl.h6 { font-weight: 700; }
 #glow .rl.fence, #glow .rl.sep, #glow .rl.hr { color: var(--muted); }
 #glow .rl.th { color: var(--h2); font-weight: 700; }
-#glow .rl.trow { background: rgba(22, 27, 34, 0.45); }
+#glow .rl.trow { background: rgba(22, 27, 34, 0.45); box-shadow: inset 2px 0 0 var(--border-strong); }
 #glow .rl.quote { color: var(--muted); }
 #glow .rl .mark { color: var(--mark); }
 #glow .rl.code { background: var(--panel); color: var(--text); }
