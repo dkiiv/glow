@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="glow.4xavior.com — paste a README, watch it render in place like the glow CLI. Client-side only, nothing is uploaded.">
+<title>glow — paste a README</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="prompt">$</span> glow <span class="muted">· glow.4xavior.com</span></div>
+  <div class="actions">
+    <span id="status" class="status" role="status">ready — paste a README</span>
+    <button id="copyBtn" type="button" title="Copy the raw Markdown (with all the # and | characters)">Copy</button>
+    <button id="clearBtn" type="button" title="Clear the pane">Clear</button>
+  </div>
+</header>
+
+<main id="stage" class="stage empty">
+  <!-- Front: the glow render. Back: the textarea editor, same size, same
+       font, same padding. One pane, two layers — not two boxes. -->
+  <div id="glow" aria-label="Rendered README"></div>
+  <textarea id="editor" wrap="soft" spellcheck="false" autocomplete="off"
+            autocapitalize="off" autocorrect="off" aria-label="README editor (behind the rendered view)"></textarea>
+</main>
+
+<footer class="hint">
+  click to edit &nbsp;·&nbsp; Esc to view &nbsp;·&nbsp; ⌘/Ctrl+V to paste &nbsp;·&nbsp; drop a <code>.md</code> file &nbsp;·&nbsp; nothing leaves this tab — no server, no storage
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
