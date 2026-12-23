@@ -168,18 +168,31 @@ function isTableStart(lines, i) {
          TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes("-");
 }
 
-// Table: verbatim source lines, one .rl per row. A grid table is
-// taller than its source lines, which drags every following line
-// (and the caret) off the render — so tables stay line-faithful
-// like everything else, just styled: green bold header, dimmed
-// separator, tinted rows.
+// Table: ASCII columns, one .rl per source line. The first two
+// columns are aligned to a CAPPED width (24 chars): padding every
+// row to the longest cell would stretch short rows by ~50 chars
+// and drag the caret off. Prose columns stay unpadded, markup is
+// stripped (absorbed by the padding). Header bold/green, separator
+// dimmed, rows tinted.
 function renderTable(lines, start) {
-  let html = rl("th", escapeHtml(lines[start])) + rl("sep", escapeHtml(lines[start + 1]));
+  const header = splitRow(lines[start]);
   let i = start + 2;
+  const rows = [];
   while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-    html += rl("trow", escapeHtml(lines[i]));
+    rows.push(splitRow(lines[i]));
     i++;
   }
+  const width = header.slice(0, 2).map((_, ci) =>
+    Math.min(24, Math.max(plainText(header[ci]).length,
+                          ...rows.map(r => plainText(r[ci] || "").length))));
+  const fmt = cells => "| " +
+    cells.slice(0, 2).map((c, ci) => plainText(c || "").padEnd(width[ci], " ")).join(" | ") +
+    cells.slice(2).reduce((acc, c) => acc + " | " + plainText(c || ""), "") + " |";
+  let html = rl("th", escapeHtml(fmt(header)));
+  html += rl("sep", escapeHtml("| " +
+    width.map(w => "-".repeat(w)).join(" | ") +
+    " | " + header.slice(2).map(() => "---").join(" | ") + " |"));
+  for (const r of rows) html += rl("trow", escapeHtml(fmt(r)));
   return { html, next: i };
 }
 
