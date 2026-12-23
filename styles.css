@@ -12,7 +12,6 @@
   --h2: #7ee787;
   --h3: #58a6ff;
   --h4: #d2a8ff;
-  --mark: #596270; /* dimmed Markdown syntax, kept visible for alignment */
   --pad: 1.5rem 2.5rem;
   --font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -54,40 +53,26 @@ button:hover { border-color: var(--link); color: var(--link); }
 button:active { transform: translateY(1px); }
 button.copied { border-color: var(--accent); color: var(--accent); }
 
-/* ---- the one pane ---- */
+/* ---- the document: one editable surface, no layers ---- */
 .stage {
   position: relative; flex: 1 1 auto; min-height: 0;
   background: var(--bg);
-  overflow: hidden; /* clips the editor when render() grows it past the stage */
+  overflow: hidden;
 }
 .stage.editing { box-shadow: inset 0 0 0 1px var(--border-strong); }
 
-/* Front layer: rendered markdown. */
-#glow {
-  position: absolute; inset: 0; z-index: 1;
-  padding: var(--pad);
+#doc {
+  height: 100%;
   overflow: auto;
-  pointer-events: none;
-  overflow-wrap: break-word;
-  white-space: normal;
-}
-/* Back layer: the editor. Same box, same type, transparent glyphs —
-   the caret is the only thing you see until you type. */
-#editor {
-  position: absolute; top: 0; left: 0; right: 0; height: 100%; z-index: 2;
   padding: var(--pad);
-  background: transparent; color: transparent;
-  border: 0; outline: none; resize: none;
-  font: inherit;
-  white-space: pre-wrap; overflow-wrap: break-word;
+  outline: none;
   caret-color: var(--accent);
+  overflow-wrap: break-word;
   tab-size: 2;
 }
-#editor::selection { background: rgba(88, 166, 255, 0.35); color: transparent; }
-
-/* Blinking block cursor on a blank, unfocused pane. The real caret
-   takes over the moment the editor is focused. */
-.stage.empty:not(.editing) #glow::before {
+#doc::selection { background: rgba(88, 166, 255, 0.35); }
+/* Blank pane: a blinking block cursor, like the old terminal. */
+#doc:empty::before {
   content: "";
   display: inline-block;
   width: 0.6em; height: 1.1em;
@@ -97,40 +82,61 @@ button.copied { border-color: var(--accent); color: var(--accent); }
 }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .stage.empty:not(.editing) #glow::before { animation: none; }
+  #doc:empty::before { animation: none; }
 }
 
-/* ---- glow-style markdown: one .rl per source line, no margins ----
-   Margins/padding on block elements are what used to desync the caret
-   from the render. Colour and weight only; same size, same line-height,
-   same pre-wrap as the textarea behind it. */
-#glow .rl {
-  margin: 0; padding: 0;
-  font-size: 1em; line-height: 1.6;
-  white-space: pre-wrap; overflow-wrap: break-word;
-  tab-size: 2;
+/* ---- glow-style blocks (same size everywhere, colour/weight only) ---- */
+#doc h1, #doc h2, #doc h3, #doc h4, #doc h5, #doc h6 {
+  font-size: 1em; line-height: 1.6; margin: 1.2em 0 0.5em; font-weight: 700;
 }
-#glow .rl.h1 { color: var(--h1); font-weight: 700; }
-#glow .rl.h2 { color: var(--h2); font-weight: 700; }
-#glow .rl.h3 { color: var(--h3); font-weight: 700; }
-#glow .rl.h4 { color: var(--h4); font-weight: 700; }
-#glow .rl.h5, #glow .rl.h6 { font-weight: 700; }
-#glow .rl.fence, #glow .rl.sep, #glow .rl.hr { color: var(--muted); }
-#glow .rl.th { color: var(--h2); font-weight: 700; }
-#glow .rl.trow { background: rgba(22, 27, 34, 0.45); box-shadow: inset 2px 0 0 var(--border-strong); }
-#glow .rl.quote { color: var(--muted); }
-#glow .rl .mark { color: var(--mark); }
-#glow .rl.code { background: var(--panel); color: var(--text); }
+#doc h1:first-child, #doc h2:first-child, #doc h3:first-child { margin-top: 0; }
+#doc h1 { color: var(--h1); }
+#doc h2 { color: var(--h2); }
+#doc h3 { color: var(--h3); }
+#doc h4 { color: var(--h4); }
 
-#glow a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
-#glow code {
-  /* No padding: padding on inline code widens it vs the source text
-     and pushes every following wrap point on the line. */
+#doc p { margin: 0 0 1em; }
+#doc p:last-child { margin-bottom: 0; }
+
+#doc ul, #doc ol { margin: 0 0 1em; padding-left: 1.5em; }
+#doc li { margin: 0.25em 0; }
+#doc li::marker { color: var(--muted); }
+#doc li[data-task="done"] .task { color: var(--accent); }
+#doc li[data-task="todo"] .task { color: var(--muted); }
+#doc .task { cursor: pointer; user-select: none; }
+
+#doc blockquote {
+  margin: 0 0 1em; padding-left: 1em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--muted);
+}
+#doc blockquote p { margin-bottom: 0.5em; }
+
+#doc a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+#doc code {
   background: var(--panel); color: var(--code);
+  padding: 0.1em 0.3em; border-radius: 3px;
 }
-#glow .md-image { color: var(--muted); }
-#glow .task-done { color: var(--accent); }
-#glow .task-todo { color: var(--muted); }
+#doc pre {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 4px; padding: 1em; margin: 0 0 1em;
+  overflow-x: auto; white-space: pre; overflow-wrap: normal;
+}
+#doc pre code { background: none; padding: 0; color: var(--text); }
+#doc hr { border: 0; border-top: 1px solid var(--border-strong); margin: 1.2em 0; }
+
+#doc table {
+  border-collapse: collapse; margin: 0 0 1em; width: 100%;
+  table-layout: fixed;
+}
+#doc table th, #doc table td {
+  border: 1px solid var(--border-strong);
+  padding: 0.3em 0.7em; text-align: left; vertical-align: top;
+  white-space: normal; overflow-wrap: break-word;
+}
+#doc table th { color: var(--h2); font-weight: 700; background: var(--panel); }
+#doc table tbody tr:nth-child(even) td { background: rgba(22, 27, 34, 0.55); }
+#doc img { max-width: 100%; vertical-align: middle; }
 
 @media (max-width: 640px) {
   :root { --pad: 1rem 1.25rem; }
