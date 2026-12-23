@@ -140,6 +140,19 @@ function parseInline(text) {
   return out;
 }
 
+function plainText(s) {
+  return s.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+          .replace(/[*_`~]+/g, "").replace(/<[^>]+>/g, "").trim();
+}
+
+function splitRow(line) {
+  let t = line.trim();
+  if (t.startsWith("|")) t = t.slice(1);
+  if (t.endsWith("|") && !t.endsWith("\\|")) t = t.slice(0, -1);
+  return t.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+}
+
 function rl(cls, inner) {
   // One rendered line. Empty lines still need a line box: &nbsp;.
   return '<div class="rl' + (cls ? " " + cls : "") + '">' +
@@ -155,16 +168,25 @@ function isTableStart(lines, i) {
          TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes("-");
 }
 
-// Table: verbatim source lines — header bold/green, separator dimmed.
-// Reformatting rows to aligned columns would change their widths and
-// make them wrap differently from the editor.
+// Table: a real HTML grid — the only rendering where long cells stay
+// readable. It is taller than the source lines, so lines after a
+// table sit lower than the caret by a constant offset. That is the
+// standard tradeoff for grid tables; the rest of the document stays
+// line-faithful.
 function renderTable(lines, start) {
-  let html = rl("th", escapeHtml(lines[start])) + rl("sep", escapeHtml(lines[start + 1]));
+  const header = splitRow(lines[start]);
   let i = start + 2;
+  const rows = [];
   while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-    html += rl("", escapeHtml(lines[i]));
+    rows.push(splitRow(lines[i]));
     i++;
   }
+  let html = '<table class="md-table"><thead><tr>' +
+    header.map(c => "<th>" + parseInline(c) + "</th>").join("") + "</tr></thead><tbody>";
+  for (const r of rows) {
+    html += "<tr>" + header.map((_, ci) => "<td>" + parseInline(r[ci] || "") + "</td>").join("") + "</tr>";
+  }
+  html += "</tbody></table>";
   return { html, next: i };
 }
 

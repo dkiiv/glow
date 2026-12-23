@@ -125,9 +125,18 @@ button.copied { border-color: var(--accent); color: var(--accent); }
 #glow .rl.h5, #glow .rl.h6 { font-weight: 700; }
 #glow .rl.fence, #glow .rl.sep, #glow .rl.hr { color: var(--muted); }
 #glow .rl.quote { color: var(--muted); }
+#glow table.md-table {
+  border-collapse: collapse; margin: 0; width: 100%;
+}
+#glow table.md-table th, #glow table.md-table td {
+  border: 1px solid var(--border-strong);
+  padding: 0.3em 0.7em; text-align: left; vertical-align: top;
+  white-space: normal; overflow-wrap: break-word;
+}
+#glow table.md-table th { color: var(--h2); font-weight: 700; background: var(--panel); }
+#glow table.md-table tbody tr:nth-child(even) td { background: rgba(22, 27, 34, 0.55); }
 #glow .rl .mark { color: var(--mark); }
 #glow .rl.code { background: var(--panel); color: var(--text); }
-#glow .rl.th { color: var(--h2); font-weight: 700; }
 
 #glow a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 #glow code {
