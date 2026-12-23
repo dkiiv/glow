@@ -12,6 +12,7 @@
   --h2: #7ee787;
   --h3: #58a6ff;
   --h4: #d2a8ff;
+  --mark: #596270; /* dimmed Markdown syntax, kept visible for alignment */
   --pad: 1.5rem 2.5rem;
   --font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -107,47 +108,33 @@ button.copied { border-color: var(--accent); color: var(--accent); }
   .stage.empty:not(.editing) #glow::before { animation: none; }
 }
 
-/* ---- glow-style markdown (terminal: same size, colour/weight only) ---- */
-#glow h1, #glow h2, #glow h3, #glow h4, #glow h5, #glow h6 {
-  font-size: 1em; line-height: 1.6; margin: 1.2em 0 0.5em; font-weight: 700;
-  overflow-wrap: break-word;
+/* ---- glow-style markdown: one .rl per source line, no margins ----
+   Margins/padding on block elements are what used to desync the caret
+   from the render. Colour and weight only; same size, same line-height,
+   same pre-wrap as the textarea behind it. */
+#glow .rl {
+  margin: 0; padding: 0;
+  font-size: 1em; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: break-word;
+  tab-size: 2;
 }
-#glow h1 { color: var(--h1); }
-#glow h2 { color: var(--h2); }
-#glow h3 { color: var(--h3); }
-#glow h4 { color: var(--h4); }
-#glow h5, #glow h6 { color: var(--text); }
-#glow h1:first-child, #glow h2:first-child, #glow h3:first-child { margin-top: 0; }
-
-#glow p { margin: 0 0 1em; }
-#glow p:last-child { margin-bottom: 0; }
-
-#glow ul, #glow ol { margin: 0 0 1em; padding-left: 1.5em; }
-#glow li { margin: 0.25em 0; }
-#glow li::marker { color: var(--muted); }
-
-#glow blockquote {
-  margin: 0 0 1em; padding-left: 1em;
-  border-left: 3px solid var(--border-strong);
-  color: var(--muted);
-}
-#glow blockquote p { margin-bottom: 0.5em; }
+#glow .rl.h1 { color: var(--h1); font-weight: 700; }
+#glow .rl.h2 { color: var(--h2); font-weight: 700; }
+#glow .rl.h3 { color: var(--h3); font-weight: 700; }
+#glow .rl.h4 { color: var(--h4); font-weight: 700; }
+#glow .rl.h5, #glow .rl.h6 { font-weight: 700; }
+#glow .rl.fence, #glow .rl.sep, #glow .rl.hr { color: var(--muted); }
+#glow .rl.quote { color: var(--muted); }
+#glow .rl .mark { color: var(--mark); }
+#glow .rl.code { background: var(--panel); color: var(--text); }
+#glow .rl.th { color: var(--h2); font-weight: 700; }
 
 #glow a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 #glow code {
+  /* No padding: padding on inline code widens it vs the source text
+     and pushes every following wrap point on the line. */
   background: var(--panel); color: var(--code);
-  padding: 0.1em 0.3em; border-radius: 3px;
 }
-#glow pre {
-  background: var(--panel); border: 1px solid var(--border);
-  border-radius: 4px; padding: 1em; margin: 0 0 1em;
-  overflow-x: auto; white-space: pre; overflow-wrap: normal;
-}
-#glow pre code { background: none; padding: 0; color: var(--text); }
-#glow pre.md-table { padding: 1em; }
-#glow pre.md-table .th { color: var(--h2); font-weight: 700; }
-
-#glow hr { border: 0; border-top: 1px solid var(--border-strong); margin: 1.2em 0; }
 #glow .md-image { color: var(--muted); }
 #glow .task-done { color: var(--accent); }
 #glow .task-todo { color: var(--muted); }

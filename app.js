@@ -13,11 +13,25 @@ const statusEl = document.getElementById("status");
 const copyBtn = document.getElementById("copyBtn");
 const clearBtn = document.getElementById("clearBtn");
 
-/* ---------------- Markdown -> HTML (glow-styled, DOM-safe) ---------------- */
+/* ---------------- Markdown -> HTML (glow-styled, DOM-safe) ----------------
+   LINE-FAITHFUL by design: the render is one .rl div per source line,
+   zero margins, pre-wrap, same font/padding as the textarea behind it.
+   Block elements with margins, joined paragraphs, or dropped fence
+   lines shift every following line off the caret — so there are none.
+
+   Markup characters (** ` # []() > -) are kept, dimmed, rather than
+   removed. Removing them shortens the rendered line vs the source,
+   so the render wraps on different lines than the editor does and
+   the caret drifts by a growing, non-static amount. Keeping every
+   character makes both layers wrap identically. */
 
 function escapeHtml(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function dim(s) {
+  return '<span class="mark">' + escapeHtml(s) + "</span>";
 }
 
 function safeUrl(url) {
@@ -34,45 +48,46 @@ function parseInline(text) {
   const n = text.length;
   while (i < n) {
     const c = text[i];
-    // Code span: `...` or ``...``
+    // Code span: backticks kept (dimmed), content styled.
     if (c === "`") {
       const run = /^`+/.exec(text.slice(i))[0];
       const close = text.indexOf(run, i + run.length);
       if (close !== -1) {
-        out += "<code>" + escapeHtml(text.slice(i + run.length, close)) + "</code>";
+        out += dim(run) + "<code>" + escapeHtml(text.slice(i + run.length, close)) + "</code>" + dim(run);
         i = close + run.length;
         continue;
       }
     }
-    // Image: ![alt](url)
+    // Image: ![alt](url) — every character kept; alt and URL styled.
     if (c === "!" && text[i + 1] === "[") {
       const m = /^!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/.exec(text.slice(i));
       if (m) {
         const url = safeUrl(m[2]);
-        out += '<span class="md-image">🖼 ' + escapeHtml(m[1] || "image") +
-               (url ? ' <a href="' + escapeHtml(url) + '">' + escapeHtml(m[2]) + "</a>" : "") +
-               "</span>";
+        out += dim("![") + '<span class="md-image">' + escapeHtml(m[1] || "image") + "</span>" +
+               dim("](") + (url ? '<a href="' + escapeHtml(url) + '">' + escapeHtml(m[2]) + "</a>"
+                                : escapeHtml(m[2])) + dim(")");
         i += m[0].length;
         continue;
       }
     }
-    // Link: [text](url)
+    // Link: [text](url) — brackets/parens kept (dimmed).
     if (c === "[") {
       const m = /^\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/.exec(text.slice(i));
       if (m) {
         const url = safeUrl(m[2]);
-        out += url ? '<a href="' + escapeHtml(url) + '">' + parseInline(m[1]) + "</a>"
-                   : parseInline(m[1]);
+        out += dim("[") + parseInline(m[1]) + dim("](") +
+               (url ? '<a href="' + escapeHtml(url) + '">' + escapeHtml(m[2]) + "</a>"
+                    : escapeHtml(m[2])) + dim(")");
         i += m[0].length;
         continue;
       }
     }
-    // Bold: **text** / __text__
+    // Bold: **text** / __text__ — delimiters kept (dimmed).
     if ((c === "*" && text[i + 1] === "*") || (c === "_" && text[i + 1] === "_")) {
       const d = c + c;
       const close = text.indexOf(d, i + 2);
       if (close > i + 2) {
-        out += "<strong>" + parseInline(text.slice(i + 2, close)) + "</strong>";
+        out += dim(d) + "<strong>" + parseInline(text.slice(i + 2, close)) + "</strong>" + dim(d);
         i = close + 2;
         continue;
       }
@@ -81,7 +96,7 @@ function parseInline(text) {
     if (c === "~" && text[i + 1] === "~") {
       const close = text.indexOf("~~", i + 2);
       if (close > i + 2) {
-        out += "<del>" + parseInline(text.slice(i + 2, close)) + "</del>";
+        out += dim("~~") + "<del>" + parseInline(text.slice(i + 2, close)) + "</del>" + dim("~~");
         i = close + 2;
         continue;
       }
@@ -91,16 +106,16 @@ function parseInline(text) {
       const close = text.indexOf(c, i + 1);
       if (close > i + 1 && text[close - 1] !== " " &&
           (c === "*" || !/[\w]/.test(text[close + 1] || ""))) {
-        out += "<em>" + parseInline(text.slice(i + 1, close)) + "</em>";
+        out += dim(c) + "<em>" + parseInline(text.slice(i + 1, close)) + "</em>" + dim(c);
         i = close + 1;
         continue;
       }
     }
-    // Autolink: <https://...> or bare https://...
+    // Autolink: <https://...> — angle brackets kept (dimmed).
     if (c === "<") {
       const m = /^<([a-z][a-z0-9+.-]*:[^>\s]*)>/.exec(text.slice(i));
       if (m && safeUrl(m[1])) {
-        out += '<a href="' + escapeHtml(m[1]) + '">' + escapeHtml(m[1]) + "</a>";
+        out += dim("<") + '<a href="' + escapeHtml(m[1]) + '">' + escapeHtml(m[1]) + "</a>" + dim(">");
         i += m[0].length;
         continue;
       }
@@ -125,158 +140,116 @@ function parseInline(text) {
   return out;
 }
 
-function plainText(s) {
-  return s.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-          .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-          .replace(/[*_`~]+/g, "").replace(/<[^>]+>/g, "").trim();
+function rl(cls, inner) {
+  // One rendered line. Empty lines still need a line box: &nbsp;.
+  return '<div class="rl' + (cls ? " " + cls : "") + '">' +
+         (inner === "" ? "&nbsp;" : inner) + "</div>";
 }
 
-const ITEM_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const ITEM_RE = /^(\s*)([-*+]|\d+[.)])(\s+)(.*)$/;
+const FENCE_RE = /^(\`\`\`+|~~~+)\s*([^\s]*)\s*$/;
+const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
-function splitRow(line) {
-  let t = line.trim();
-  if (t.startsWith("|")) t = t.slice(1);
-  if (t.endsWith("|") && !t.endsWith("\\|")) t = t.slice(0, -1);
-  return t.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+function isTableStart(lines, i) {
+  return lines[i].includes("|") && i + 1 < lines.length &&
+         TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes("-");
 }
 
-function parseTable(lines, start) {
-  const header = splitRow(lines[start]);
+// Table: verbatim source lines — header bold/green, separator dimmed.
+// Reformatting rows to aligned columns would change their widths and
+// make them wrap differently from the editor.
+function renderTable(lines, start) {
+  let html = rl("th", escapeHtml(lines[start])) + rl("sep", escapeHtml(lines[start + 1]));
   let i = start + 2;
-  const rows = [];
   while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-    rows.push(splitRow(lines[i]));
+    html += rl("", escapeHtml(lines[i]));
     i++;
   }
-  const cols = header.length;
-  const width = header.map((_, ci) =>
-    Math.max(plainText(header[ci]).length,
-             ...rows.map(r => plainText(r[ci] || "").length)));
-  const fmt = cells => cells.map((c, ci) => plainText(c || "").padEnd(width[ci], " ")).join(" | ");
-  const out = '<pre class="md-table"><span class="th">' + escapeHtml(fmt(header)) + "</span>\n" +
-              escapeHtml(width.map(w => "-".repeat(w)).join("-+-")) + "\n" +
-              rows.map(r => escapeHtml(fmt(r))).join("\n") + "</pre>";
-  return { html: out, next: i };
-}
-
-function parseList(lines, start, indent) {
-  const tag = /^\d/.test(lines[start].match(ITEM_RE)[2]) ? "ol" : "ul";
-  let html = "<" + tag + (tag === "ol" && /^\d/.test(lines[start].match(ITEM_RE)[2])
-              ? ' start="' + parseInt(lines[start].match(ITEM_RE)[2], 10) + '"' : "") + ">";
-  let i = start;
-  while (i < lines.length) {
-    const m = lines[i].match(ITEM_RE);
-    if (!m) break;
-    const ind = m[1].length;
-    if (ind < indent) break;
-    if (ind > indent) {
-      const sub = parseList(lines, i, ind);
-      html += sub.html;
-      i = sub.next;
-      continue;
-    }
-    let text = m[3];
-    const task = /^[\[ ]\[([ xX])\]\s+(.*)$/.exec(text) || /^\[([ xX])\]\s+(.*)$/.exec(text);
-    let prefix = "";
-    if (task) {
-      prefix = task[1].toLowerCase() === "x"
-        ? '<span class="task-done">☑</span> ' : '<span class="task-todo">☐</span> ';
-      text = task[2];
-    }
-    i++;
-    // Nested list under this item, or indented continuation lines.
-    let subHtml = "";
-    while (i < lines.length && lines[i].trim() && lines[i].match(ITEM_RE) &&
-           lines[i].match(ITEM_RE)[1].length > indent) {
-      const sub = parseList(lines, i, lines[i].match(ITEM_RE)[1].length);
-      subHtml += sub.html;
-      i = sub.next;
-    }
-    let body = text;
-    while (i < lines.length && lines[i].trim() && !lines[i].match(ITEM_RE) &&
-           lines[i].match(/^\s/)) {
-      body += " " + lines[i].trim();
-      i++;
-    }
-    html += "<li>" + prefix + parseInline(body) + subHtml + "</li>";
-  }
-  html += "</" + tag + ">";
   return { html, next: i };
 }
 
-function parseBlocks(lines) {
+function renderLines(lines) {
   let html = "";
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    if (!line.trim()) { i++; continue; }
 
-    // Fenced code
-    const fence = /^(\`\`\`+|~~~+)\s*([^\s]*)\s*$/.exec(line);
-    if (fence) {
-      const body = [];
+    // Fenced code: fence lines kept (dimmed), body lines code-styled.
+    if (FENCE_RE.test(line)) {
+      html += rl("fence", escapeHtml(line));
       i++;
-      while (i < lines.length && !/^(\`\`\`+|~~~+)\s*$/.test(lines[i])) { body.push(lines[i]); i++; }
-      i++; // closing fence (or EOF)
-      html += "<pre><code" + (fence[2] ? ' class="language-' + escapeHtml(fence[2]) + '"' : "") +
-              ">" + escapeHtml(body.join("\n")) + "</code></pre>";
-      continue;
-    }
-    // ATX heading
-    const h = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
-    if (h) { html += "<h" + h[1].length + ">" + parseInline(h[2]) + "</h" + h[1].length + ">"; i++; continue; }
-    // Setext heading
-    if (i + 1 < lines.length && /^(=+|-+)\s*$/.test(lines[i + 1])) {
-      const level = lines[i + 1][0] === "=" ? 1 : 2;
-      html += "<h" + level + ">" + parseInline(line.trim()) + "</h" + level + ">";
-      i += 2; continue;
-    }
-    // Horizontal rule
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html += "<hr>"; i++; continue; }
-    // Table
-    if (line.includes("|") && i + 1 < lines.length &&
-        /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(lines[i + 1]) &&
-        lines[i + 1].includes("-")) {
-      const t = parseTable(lines, i);
-      html += t.html; i = t.next; continue;
-    }
-    // Blockquote (recursive)
-    if (/^\s*>\s?/.test(line)) {
-      const inner = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-        inner.push(lines[i].replace(/^\s*>\s?/, ""));
+      while (i < lines.length && !FENCE_RE.test(lines[i])) {
+        html += rl("code", escapeHtml(lines[i]));
         i++;
       }
-      html += "<blockquote>" + parseBlocks(inner) + "</blockquote>";
+      if (i < lines.length) { html += rl("fence", escapeHtml(lines[i])); i++; }
       continue;
     }
-    // List
-    if (ITEM_RE.test(line)) {
-      const l = parseList(lines, i, line.match(ITEM_RE)[1].length);
-      html += l.html; i = l.next; continue;
+
+    // Table.
+    if (isTableStart(lines, i)) {
+      const t = renderTable(lines, i);
+      html += t.html;
+      i = t.next;
+      continue;
     }
-    // Paragraph
-    const parts = [];
-    while (i < lines.length && lines[i].trim() &&
-           !/^(#{1,6}\s|\s*>\s?|\s*(-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i]) &&
-           !/^(\`\`\`+|~~~+)/.test(lines[i]) && !ITEM_RE.test(lines[i]) &&
-           !(lines[i].includes("|") && i + 1 < lines.length &&
-             /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(lines[i + 1]))) {
-      const hard = /  $/.test(lines[i]);
-      parts.push({ text: lines[i].trim(), hard });
+
+    // ATX heading: colour/weight only, same font size. The #'s and
+    // their spacing are kept (dimmed) so the line wraps identically.
+    const h = /^(\s*)(#{1,6})(\s+)(.*)$/.exec(line);
+    if (h) { html += rl("h" + h[2].length, escapeHtml(h[1]) + dim(h[2] + h[3]) + parseInline(h[4])); i++; continue; }
+
+    // List item: marker kept (dimmed), indent and separator preserved.
+    const item = ITEM_RE.exec(line);
+    if (item) {
+      const [, indent, marker, sep, rest] = item;
+      let body = rest;
+      let prefix = "";
+      const task = /^\[([ xX])\](\s+)(.*)$/.exec(rest);
+      if (task) {
+        const done = task[1].toLowerCase() === "x";
+        prefix = '<span class="' + (done ? "task-done" : "task-todo") + '">' +
+                 (done ? "[x]" : "[ ]") + "</span>" + escapeHtml(task[2]);
+        body = task[3];
+      }
+      html += rl("", escapeHtml(indent) + dim(marker) + escapeHtml(sep) + prefix + parseInline(body));
       i++;
+      continue;
     }
-    if (parts.length) {
-      html += "<p>" + parts.map((p, pi) =>
-        parseInline(p.text) + ((pi < parts.length - 1 && p.hard) ? "<br>" : "")).join(" ") + "</p>";
+
+    // Blockquote: the leading >'s kept (dimmed), line muted.
+    const quote = /^(\s*)((?:>\s?)+)(.*)$/.exec(line);
+    if (quote) {
+      html += rl("quote", escapeHtml(quote[1]) + dim(quote[2]) + parseInline(quote[3]));
+      i++;
+      continue;
     }
+
+    // Horizontal rule: keep the literal, dimmed.
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      html += rl("hr", escapeHtml(line));
+      i++;
+      continue;
+    }
+
+    // Setext heading: text line styled, underline kept (dimmed).
+    if (line.trim() && i + 1 < lines.length && /^(=+|-+)\s*$/.test(lines[i + 1])) {
+      html += rl(lines[i + 1][0] === "=" ? "h1" : "h2", parseInline(line.trim()));
+      html += rl("sep", escapeHtml(lines[i + 1]));
+      i += 2;
+      continue;
+    }
+
+    // Any other line — blank or paragraph text — verbatim, one .rl.
+    html += rl("", line.trim() ? parseInline(line) : "");
+    i++;
   }
   return html;
 }
 
 function renderMarkdown(md) {
   if (!md.trim()) return "";
-  return parseBlocks(md.replace(/\r\n?/g, "\n").split("\n"));
+  return renderLines(md.replace(/\r\n?/g, "\n").split("\n"));
 }
 
 /* ---------------- editor <-> render wiring ---------------- */
