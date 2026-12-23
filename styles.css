@@ -58,6 +58,7 @@ button.copied { border-color: var(--accent); color: var(--accent); }
 .stage {
   position: relative; flex: 1 1 auto; min-height: 0;
   background: var(--bg);
+  overflow: hidden; /* clips the editor when render() grows it past the stage */
 }
 .stage.editing { box-shadow: inset 0 0 0 1px var(--border-strong); }
 
@@ -73,7 +74,7 @@ button.copied { border-color: var(--accent); color: var(--accent); }
 /* Back layer: the editor. Same box, same type, transparent glyphs —
    the caret is the only thing you see until you type. */
 #editor {
-  position: absolute; inset: 0; z-index: 2;
+  position: absolute; top: 0; left: 0; right: 0; height: 100%; z-index: 2;
   padding: var(--pad);
   background: transparent; color: transparent;
   border: 0; outline: none; resize: none;
@@ -115,17 +116,9 @@ button.copied { border-color: var(--accent); color: var(--accent); }
 #glow .rl.h4 { color: var(--h4); font-weight: 700; }
 #glow .rl.h5, #glow .rl.h6 { font-weight: 700; }
 #glow .rl.fence, #glow .rl.sep, #glow .rl.hr { color: var(--muted); }
+#glow .rl.th { color: var(--h2); font-weight: 700; }
+#glow .rl.trow { background: rgba(22, 27, 34, 0.45); }
 #glow .rl.quote { color: var(--muted); }
-#glow table.md-table {
-  border-collapse: collapse; margin: 0; width: 100%;
-}
-#glow table.md-table th, #glow table.md-table td {
-  border: 1px solid var(--border-strong);
-  padding: 0.3em 0.7em; text-align: left; vertical-align: top;
-  white-space: normal; overflow-wrap: break-word;
-}
-#glow table.md-table th { color: var(--h2); font-weight: 700; background: var(--panel); }
-#glow table.md-table tbody tr:nth-child(even) td { background: rgba(22, 27, 34, 0.55); }
 #glow .rl .mark { color: var(--mark); }
 #glow .rl.code { background: var(--panel); color: var(--text); }
 

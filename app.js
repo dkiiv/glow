@@ -168,25 +168,18 @@ function isTableStart(lines, i) {
          TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes("-");
 }
 
-// Table: a real HTML grid — the only rendering where long cells stay
-// readable. It is taller than the source lines, so lines after a
-// table sit lower than the caret by a constant offset. That is the
-// standard tradeoff for grid tables; the rest of the document stays
-// line-faithful.
+// Table: verbatim source lines, one .rl per row. A grid table is
+// taller than its source lines, which drags every following line
+// (and the caret) off the render — so tables stay line-faithful
+// like everything else, just styled: green bold header, dimmed
+// separator, tinted rows.
 function renderTable(lines, start) {
-  const header = splitRow(lines[start]);
+  let html = rl("th", escapeHtml(lines[start])) + rl("sep", escapeHtml(lines[start + 1]));
   let i = start + 2;
-  const rows = [];
   while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-    rows.push(splitRow(lines[i]));
+    html += rl("trow", escapeHtml(lines[i]));
     i++;
   }
-  let html = '<table class="md-table"><thead><tr>' +
-    header.map(c => "<th>" + parseInline(c) + "</th>").join("") + "</tr></thead><tbody>";
-  for (const r of rows) {
-    html += "<tr>" + header.map((_, ci) => "<td>" + parseInline(r[ci] || "") + "</td>").join("") + "</tr>";
-  }
-  html += "</tbody></table>";
   return { html, next: i };
 }
 
@@ -280,7 +273,15 @@ function render() {
   const value = editor.value;
   glow.innerHTML = renderMarkdown(value);
   stage.classList.toggle("empty", !value.trim());
-  glow.scrollTop = editor.scrollTop; // keep the front layer in step with the back
+  // The render can still be taller than the source (e.g. a very long
+  // unbreakable word). Pad the editor's bottom so its scroll range
+  // reaches the bottom of the render without moving a source line.
+  editor.style.paddingBottom = "";
+  if (glow.scrollHeight > editor.scrollHeight) {
+    const basePad = parseFloat(getComputedStyle(editor).paddingBottom) || 0;
+    editor.style.paddingBottom = (glow.scrollHeight - editor.scrollHeight + basePad) + "px";
+  }
+  glow.scrollTop = editor.scrollTop;
 }
 
 function setStatus(msg) { statusEl.textContent = msg; }
@@ -288,6 +289,12 @@ function setStatus(msg) { statusEl.textContent = msg; }
 editor.addEventListener("input", render);
 editor.addEventListener("scroll", () => { glow.scrollTop = editor.scrollTop; });
 window.addEventListener("resize", render); // re-wrap, keep the layers in step
+// Keep the front layer glued to the back layer every frame, however
+// the editor was scrolled (wheel, keys, scrollbar, programmatic).
+(function syncScroll() {
+  if (glow.scrollTop !== editor.scrollTop) glow.scrollTop = editor.scrollTop;
+  requestAnimationFrame(syncScroll);
+})();
 editor.addEventListener("focus", () => {
   stage.classList.add("editing");
   setStatus(editor.value.trim() ? "editing — raw text is behind this render · Esc to view"
